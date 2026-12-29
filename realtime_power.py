@@ -94,7 +94,7 @@ def batch_table():
                   + " | 答え合わせ: " + "".join(f"{'X='+str(X):>7}" for X in XS))
             for m in (24, 36, 48):
                 k25, se25, npts = realtime(m, sigma, False, rng, n, B, r)
-                crit = tdist.ppf(0.975, B * npts - 2)
+                crit = tdist.ppf(0.975, B * (npts - 2))
                 row = [np.mean(np.abs((k25 - kp / X) / np.sqrt(se25 ** 2 + (sep / X) ** 2)) > crit) for X in XS]
                 ref = [np.mean(np.abs((k25 - K25 / X) / se25) > crit) for X in XS]
                 print(f"{m:>4}{np.median(se25) / K25:>12.2f} |                  " + "".join(f"{p:>7.0%}" for p in row)
@@ -106,7 +106,7 @@ def batch_variation_table():
 
     3 つの一次バッチが実時間に使われる ICH の標準を模す。バッチ b の k は k·exp(τ u_b)、u_b~N(0,1)
     (前指数因子のバッチ効果、Ea は共通)。申請値は製品(バッチ平均 k)の t90 の X 倍。検定は 3 通り:
-      (a) within : バッチを反復として扱う(§バッチ数 の計算 = 従来の 61%)。SE は各バッチの回帰残差、df = B·npts − 2
+      (a) within : バッチを反復として扱う(§バッチ数 の計算)。SE は各バッチの回帰残差、df = B(npts − 2)(v1.0.1 までは B·npts − 2 だった。表 2・3 の B=3 の行と図 S1)
       (b) between: バッチを単位として扱う。SE = sd(バッチ傾き)/√B、df = B − 1(τ を含む。プール不可のときの形)
       (c) Q1E gate: 傾きの同質性を F 検定(α=0.25、切片はバッチ別)。プール可なら共通傾きモデルの残差 SE
                     (df = B·npts − B − 1)、不可なら (b)。実務者が実際に踏む手順に最も近い
@@ -133,7 +133,7 @@ def batch_variation_table():
         kbar = khat.mean(1)
         se_w = np.sqrt((se ** 2).sum(1)) / B
         se_b = khat.std(1, ddof=1) / np.sqrt(B)
-        crit_w = tdist.ppf(0.975, B * npts - 2); crit_b = tdist.ppf(0.975, B - 1)
+        crit_w = tdist.ppf(0.975, B * (npts - 2)); crit_b = tdist.ppf(0.975, B - 1)
         # (c) 切片バッチ別・傾き共通モデル。同じ t なら共通傾き = 傾きの平均
         rss_sep = (se ** 2 * sxx * (npts - 2)).sum(1)            # 各バッチ別回帰の RSS 和
         yc = y - y.mean(-1, keepdims=True)
@@ -152,16 +152,16 @@ def batch_variation_table():
               + " |            " + "".join(f"{p:>6.0%}" for p in pb)
               + " |             " + "".join(f"{p:>6.0%}" for p in pc) + f" | {pool.mean():>6.0%}")
         if tau == 0.0:   # 参考: 片側検定(申請値より速い、の向きだけ棄却)。本文は両側。限界節で一言触れる用
-            c1w, c1b, c1c = tdist.ppf(0.95, B * npts - 2), tdist.ppf(0.95, B - 1), tdist.ppf(0.95, B * npts - B - 1)
+            c1w, c1b, c1c = tdist.ppf(0.95, B * (npts - 2)), tdist.ppf(0.95, B - 1), tdist.ppf(0.95, B * npts - B - 1)
             ow = [np.mean((kbar - kprod / X) / se_w > c1w) for X in XS]
             ob = [np.mean((kbar - kprod / X) / se_b > c1b) for X in XS]
             oc = [np.mean(np.where(pool, (kbar - kprod / X) / se_c > c1c, (kbar - kprod / X) / se_b > c1b)) for X in XS]
             print(f"{'片側':>5} |           " + "".join(f"{p:>6.0%}" for p in ow)
                   + " |            " + "".join(f"{p:>6.0%}" for p in ob)
                   + " |             " + "".join(f"{p:>6.0%}" for p in oc) + " | (τ=0, α=0.05 片側)")
-    print("  → τ=0 で (a) は §バッチ数 の 61% を再現。(b) は df=2 の代償で X=2 が 27%、(c) Q1E 手順は 45%(プール率 75%)。")
+    print("  → τ=0 で (a) は §バッチ数 の値を再現。(b) は df=2 の代償で X=2 が 27%、(c) Q1E 手順は 45%(プール率 75%)。")
     print("     τ≤0.1 では 3 列とも変わらない。τ=0.3 で (a) の size は 13% に膨らみ(名目 5% でない)、(c) は 33%、(b) は 19%。")
-    print("     結論: 2 倍の誤りの検出力は「バッチをどう扱うか」で 27–61%、実務手順(Q1E)で 45%。1.4 倍は 13–25%。")
+    print("     結論: 2 倍の誤りの検出力は「バッチをどう扱うか」で 27–60%、実務手順(Q1E)で 45%。1.4 倍は 13–25%。")
 
 
 def main():
